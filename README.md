@@ -5,8 +5,7 @@ A simple and responsive web application to manage student records easily.
 📌 About the Project
 
 The Student Management System helps users add, search, edit and delete student records through a simple and user-friendly interface.
-<h1> live</h1>
-Live Demo Section.......... 
+<h1> ......live demo section.....</h1>
 click on this link to see how this work properly.....<br> https://shahilstack.github.io/Student-Management-System/
 ✨ Features
 
