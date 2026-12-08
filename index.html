@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Management System</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    margin: 0;
+    padding: 25px 12px;
+    color: #1e293b;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px #0001;
+}
+
+h1 {
+    text-align: center;
+    color: #1d4ed8;
+}
+
+.subtitle {
+    text-align: center;
+    color: #64748b;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    margin: 6px 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+button {
+    padding: 10px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: white;
+    background: #2563eb;
+    margin: 3px;
+}
+
+button:hover {
+    opacity: 0.85;
+}
+
+.delete {
+    background: #dc2626;
+}
+
+.edit {
+    background: #15803d;
+}
+
+.cancel {
+    background: #64748b;
+}
+
+.search {
+    margin-top: 25px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    margin-top: 15px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 550px;
+}
+
+th, td {
+    padding: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+}
+
+th {
+    background: #dbeafe;
+}
+
+.message {
+    color: #b91c1c;
+    min-height: 20px;
+}
+
+@media (max-width: 500px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Student Management System</h1>
+    <p class="subtitle">
+        Add, Search, Edit and Delete Student Records
+    </p>
+
+    <h2 id="formTitle">Add New Student</h2>
+
+    <form id="studentForm">
+        <div class="form-grid">
+            <input id="name" placeholder="Student Name" required>
+            <input id="roll" placeholder="Roll Number" required>
+            <input id="course" placeholder="Course" required>
+        </div>
+
+        <button type="submit" id="saveBtn">Add Student</button>
+        <button type="button" id="cancelBtn"
+                class="cancel" hidden>Cancel Edit</button>
+    </form>
+
+    <p id="message" class="message" role="status"></p>
+
+    <div class="search">
+        <h2>Search Students</h2>
+        <input id="searchInput"
+               placeholder="Search by name or roll number...">
+    </div>
+
+    <h2>Student Records</h2>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Course</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="studentList"></tbody>
+        </table>
+    </div>
+
+    <p id="count">Total Students: 0</p>
+</div>
+
+<script>
+const form = document.getElementById("studentForm");
+const nameInput = document.getElementById("name");
+const rollInput = document.getElementById("roll");
+const courseInput = document.getElementById("course");
+const searchInput = document.getElementById("searchInput");
+const studentList = document.getElementById("studentList");
+const message = document.getElementById("message");
+const saveBtn = document.getElementById("saveBtn");
+const cancelBtn = document.getElementById("cancelBtn");
+
+let students = [];
+
+try {
+    const saved = JSON.parse(
+        localStorage.getItem("students") || "[]"
+    );
+
+    if (Array.isArray(saved)) {
+        students = saved.filter(s =>
+            s && typeof s.id === "string" &&
+            typeof s.name === "string" &&
+            typeof s.roll === "string" &&
+            typeof s.course === "string"
+        );
+    }
+} catch (error) {
+    students = [];
+}
+
+let editingId = null;
+
+function saveData() {
+    try {
+        localStorage.setItem(
+            "students", JSON.stringify(students)
+        );
+        return true;
+    } catch (error) {
+        message.textContent =
+            "Could not save data in this browser.";
+        return false;
+    }
+}
+
+function renderStudents() {
+    studentList.replaceChildren();
+
+    const query = searchInput.value.trim().toLowerCase();
+
+    const filtered = students.filter(s =>
+        s.name.toLowerCase().includes(query) ||
+        s.roll.toLowerCase().includes(query)
+    );
+
+    filtered.forEach(s => {
+        const tr = document.createElement("tr");
+
+        [s.name, s.roll, s.course].forEach(value => {
+            const td = document.createElement("td");
+            td.textContent = value;
+            tr.appendChild(td);
+        });
+
+        const actions = document.createElement("td");
+
+        const editBtn = document.createElement("button");
+        editBtn.textContent = "Edit";
+        editBtn.className = "edit";
+        editBtn.onclick = () => editStudent(s.id);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "Delete";
+        deleteBtn.className = "delete";
+        deleteBtn.onclick = () => deleteStudent(s.id);
+
+        actions.append(editBtn, deleteBtn);
+        tr.appendChild(actions);
+        studentList.appendChild(tr);
+    });
+
+    if (filtered.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.textContent = "No students found.";
+        tr.appendChild(td);
+        studentList.appendChild(tr);
+    }
+
+    document.getElementById("count").textContent =
+        "Total Students: " + students.length +
+        " | Showing: " + filtered.length;
+}
+
+form.addEventListener("submit", function(event) {
+    event.preventDefault();
+
+    const name = nameInput .value.trim();
+    const roll = rollInput.value.trim();
+    const course = courseInput.value.trim();
+
+    if (!name || !roll || !course) {
+        message.textContent = "Please fill all fields.";
+        return;
+    }
+
+    const duplicate = students.some(s =>
+        s.roll.toLowerCase() === roll.toLowerCase() &&
+        s.id !== editingId
+    );
+
+    if (duplicate) {
+        message.textContent = "Roll number already exists.";
+        return;
+    }
+
+    const oldStudents = [...students];
+
+    if (editingId !== null) {
+        students = students.map(s =>
+            s.id === editingId
+                ? { ...s, name, roll, course }
+                : s
+        );
+    } else {
+        students.push({
+            id: Date.now().toString() +
+                Math.random().toString(36).slice(2),
+            name,
+            roll,
+            course
+        });
+    }
+
+    if (!saveData()) {
+        students = oldStudents;
+        return;
+    }
+
+    message.textContent = editingId !== null
+        ? "Student updated successfully!"
+        : "Student added successfully!";
+
+    resetForm();
+    renderStudents();
+});
+
+function editStudent(id) {
+    const student = students.find(s => s.id === id);
+    if (!student) return;
+
+    editingId = id;
+    nameInput.value = student.name;
+    rollInput.value = student.roll;
+    courseInput.value = student.course;
+
+    document.getElementById("formTitle").textContent =
+        "Edit Student";
+    saveBtn.textContent = "Update Student";
+    cancelBtn.hidden = false;
+    message.textContent = "Edit the details and click Update.";
+    nameInput.focus();
+}
+
+function deleteStudent(id) {
+    const student = students.find(s => s.id === id);
+    if (!student) return;
+
+    if (!confirm("Delete " + student.name + "?")) return;
+
+    const oldStudents = [...students];
+    students = students.filter(s => s.id !== id);
+
+    if (!saveData()) {
+        students = oldStudents;
+        return;
+    }
+
+    if (editingId === id) resetForm();
+
+    message.textContent = "Student deleted successfully!";
+    renderStudents();
+}
+
+function resetForm() {
+    form.reset();
+    editingId = null;
+
+    document.getElementById("formTitle").textContent =
+        "Add New Student";
+    saveBtn.textContent = "Add Student";
+    cancelBtn.hidden = true;
+}
+
+cancelBtn.addEventListener("click", function() {
+    resetForm();
+    message.textContent = "Edit cancelled.";
+});
+
+searchInput.addEventListener("input", renderStudents);
+
+renderStudents();
+</script>
+</body>
+</html>
